@@ -1,8 +1,6 @@
-# BMW M4 — a light studio page
+# BMW M4 — an experience in motion
 
-An independent, scroll-driven look at the BMW M4 in a dark studio. Not an official BMW website.
-
-This version is deliberately small: **no 3D engine, no model files, no web fonts, no trackers**. One compressed photograph carries the whole visual idea, and everything else is type and CSS. It loads in a fraction of a second on a phone, even on a slow connection.
+An independent, scroll-driven 3D tour of the supplied BMW M4 in a dark studio. This is a visual experiment, not an official BMW website.
 
 ## Run locally
 
@@ -21,46 +19,22 @@ npm test
 npm run preview
 ```
 
-## What changed from the 3D version
-
-The previous build streamed a 6.4 MB WebGL model (plus a 3.3 MB fallback), a 40 MB source GLB, ~48 MB of extracted textures, three.js, two web-font families and an ambient idle loop. It was beautiful on a desktop and heavy on a phone.
-
-| | before | now |
-| --- | --- | --- |
-| first load | ~10 MB of models, textures and fonts | **~60 KB of imagery, ~50 KB JS** |
-| GPU | WebGL scene, reflections, cloth simulation | none — CSS gradients and transforms |
-| fonts | Cormorant + Manrope (2 woff2 families) | system serif and system sans |
-| sound | 3 clips, preloaded | 2 clips, **only fetched when tapped** |
-| phones | simplified model, lower pixel ratio | same page, smaller image, no canvas |
-
 ## The experience
 
-- The studio is one still photograph (`public/images/m4-car.webp`, 36 KB, 21 KB for phones) rendered from the original model and compressed to WebP. It is preloaded with the document so the car is there on the first paint; no spinner, no canvas warm-up, no layout shift.
-- The heading, the car and the line "Made to be *felt.*" sit on a CSS stage: a radial glow, a floor pool of light and a soft drop shadow. A few pixels of scroll parallax move the car; `prefers-reduced-motion` removes it.
-- **Light** opens a panel with Studio, Dramatic and Warm presets plus an intensity slider. They only change CSS custom properties (`--glow`, `--room`, `--accent`), so switching them costs nothing.
-- **Start the Engine** plays a real M4 start recording and then a rev. The two clips are created on the tap itself — nothing is requested before that, so the page stays empty of audio until you ask. **Sound** toggles it off and on.
-- Five chapters (The Face, The Profile, The Details, The Rear, The Engine) reveal on scroll. Each chapter frame is the *same* downloaded photograph, re-cropped with `background-position` and a 200% zoom, so the detail tour adds zero bytes. Copy reveals once with an IntersectionObserver.
-- The layout is mobile-first: tap targets of 44–50 px, `100svh` sections that survive mobile browser toolbars, safe-area padding in the footer, no horizontal scrolling, and a compact sticky header.
-- Accessibility: skip link, landmarks, `aria-pressed` on the controls, a polite live region for sound feedback, visible focus rings, and full respect for reduced motion.
-
-## Structure
-
-```
-index.html            preloads the car image, sets the dark theme colour
-src/App.jsx           the page: hero, chapters, specs, controls
-src/light.js          lighting presets → CSS custom properties (tested)
-src/audio.js          the lazy engine player (tested)
-src/style.css         all styling; system fonts only
-public/images/        m4-car.webp (732px) and m4-car-480.webp (phone)
-public/audio/         m4-start.mp3, m4-rev.mp3 + attribution
-public/credits.html   licenses
-tests/                node:test — asset weight, no 3D, lighting, audio
-```
-
-`tests/weight.test.js` is the guard rail: it fails the build if a 3D model, a font file, a WebGL dependency or a public folder over 260 KB comes back.
+- **Three builds of the car, chosen by the device.** The car's whole memory cost is its textures, so each build caps them: `m4.glb` (873k triangles, textures up to 1024 px, ~113 MB of GPU texture memory) for a desktop, `m4-mobile.glb` (223k triangles, up to 512 px, ~43 MB) for a phone, and `m4-mini.glb` (129k triangles, up to 256 px, ~13 MB) for weak or old hardware. All three are Meshopt-compressed, self-contained GLBs (6.9 MB, 3.0 MB and 1.8 MB). The 41.5 MB original is not shipped; it lives in the repository history.
+- **Three quality tiers** (`QUALITY_TIERS` in `src/studio.js`) pick what each device can afford. `high` renders at up to 1.5× pixel ratio with 4× multisampling, the polished-floor mirror and the full car. `mid` — any phone, and any machine reporting 4 GB — renders at 1× with no multisampling, a 512 px mirror and the phone car. `low` — software WebGL, a weak GPU string, 2 GB, or two cores — drops the mirror and multisampling entirely, renders at 0.9×, caps at 24 fps and uses the smallest car. The tier comes from the WebGL renderer string plus `navigator.deviceMemory` and `navigator.hardwareConcurrency`; nothing is downloaded twice, and the scene, tour, cover and sound are the same at every tier.
+- The studio is live from the first frame. The loading counter rolls over the dark room (only the LED line glows); the car's shaders are compiled off the visible frame where the browser allows it, and once the car stands in the room the studio lights come up over it in about 1.6 seconds, so nothing pops or stalls. Progress is capped by the actual transfer and 100% is reserved for the car's arrival. When files are cached, normal motion still has a roughly 5.2-second count; reduced-motion users get a short static one. Once the model is ready, **Skip Intro** moves straight to the gate. A long load offers Retry, and a poster with a clear retry action is shown if WebGL/model loading fails.
+- The studio is a real room (`src/Studio.js`): dark matte walls that catch a little light at the top, a continuous LED line let into the ceiling, and large dark porcelain tiles in running bond. The tiles are polished: a planar reflection (three.js `Reflector`) shows under the car, the cover and the LED line, with opaque grout between tiles. The lowest tier renders the same room without the mirror, and the tiles keep their gloss. The lighting presets tint the walls and the intensity slider dims the room with the lights.
+- After the reveal the M4 is standing under a studio cover. The cloth is not a stock mesh: once the model has loaded, the car is sampled from above into a height map, which is lifted by the cloth's clearance, allowed to fall to the floor at a fabric-like angle, softened, and given hanging folds and surface wrinkles (`src/shroud.js`, `src/CarCover.js`). It rests on the floor where the car ends, turns with the car, and never intersects the bodywork. Tap or click the covered car, press Enter with the 3D view focused, choose **Start the Engine**, or scroll into the first chapter and the cover is pulled off towards the rear once and disposed; reduced-motion visitors get a short fade instead.
+- The opening (`src/establish.js`) is held, not timed. The wide shot stands far back at a rear three-quarter angle: the covered car small in the middle of the floor, the softbox hanging over it, its light mirrored in the tiles; the frame slowly creeps in so it is never static. At 100% the title and a round **ENTER** button appear over it. ENTER is the visitor's gesture: it lets the sound through and starts one continuous move, the camera sweeping round the car's side and pushing in to the first tour view over about five seconds, easing out of the wide shot and settling on arrival. The camera never leaves the room: a framing that would, stops at the wall and widens the lens by the same ratio. The interface stays hidden until the camera has arrived. Nothing can rush or cut the move — a double-click on ENTER, a scroll or a key during it changes nothing, and a stalled frame or a background tab never jumps it. Because ENTER is the visitor's own request, the sweep plays for everyone; the system reduced-motion setting governs the turntable, the scroll tour and the interface transitions instead, and the gate offers the full motion with one click, since a system setting is treated as a default, not a lock.
+- The softbox (`STUDIO.softbox`) is a large emissive panel hung over the middle of the car, aligned with it, with a soft halo and a matching `RectAreaLight` that actually lights the car and the cover from above; software WebGL keeps the glowing panel without the area light. Its brightness follows the lighting presets and the intensity slider. In-view controls for it come next.
+- The camera begins low at the M4's front, then follows the scroll through the headlights, profile, wheel, rear, engine and a final view. The section navigation also moves through the tour. When `prefers-reduced-motion` is enabled, camera changes are discrete still views rather than a sweeping animation.
+- The car turns slowly on the opening view by default. Drag it horizontally with a mouse or touch; in the detail chapters it returns to the guided angle after a pause. Focus the 3D view and use the left/right arrow keys to turn it or Home to reset. The auto-rotation button stops the opening turntable, and automatic rotation starts off for reduced-motion users.
+- The Lighting control opens Studio, Dramatic and Warm presets that change the actual scene lighting; the intensity slider changes the lights, environmental reflections and exposure.
+- Sound starts on **ENTER** when the browser permits it (the click is the gesture browsers require). Otherwise, use the sound control or press **Start the Engine**. The first audible sound is a real BMW M4 engine start; it is followed by an idle loop. **Start the Engine** / **Replay Engine** plays the start and then a real M4 rev. Loading cues are suppressed during startup, and the completion cue is deferred until startup finishes. Scroll and chapter arrival have subtle sound cues; the rear chapter can play an exhaust rev. The source recording is from 2016; its exact model year and generation are not specified.
+- M4 engine-family information is based on [BMW's M4 Coupé information](https://www.bmwusa.com/vehicles/m-series/bmw-4-series-m-models/bmw-m4-coupe.html). Exact output and performance vary by model, year, market and specification, so the page does not assign an unverified horsepower or trim to the supplied 3D model.
 
 ## Credits
 
-- Car photograph rendered from [BMW M4 Red Eyes by VTDAT23](https://sketchfab.com/3d-models/bmw-m4-red-eyes-d736f41b4123453bae4df68b7b349087), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The footer opens [`public/credits.html`](public/credits.html).
-- Audio: [`public/audio/ATTRIBUTION.md`](public/audio/ATTRIBUTION.md) (CC0).
-- Engine-family information: [BMW M4 Coupé](https://www.bmwusa.com/vehicles/m-series/bmw-4-series-m-models/bmw-m4-coupe.html). Exact output and performance vary by model, year, market and specification.
+- Model, derived poster and outline: [BMW M4 Red Eyes by VTDAT23](https://sketchfab.com/3d-models/bmw-m4-red-eyes-d736f41b4123453bae4df68b7b349087), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The footer opens [`public/credits.html`](public/credits.html); see also [`public/models/ATTRIBUTION.md`](public/models/ATTRIBUTION.md) for changes and the original source credit.
+- Audio sources and licenses: [`public/audio/ATTRIBUTION.md`](public/audio/ATTRIBUTION.md).
